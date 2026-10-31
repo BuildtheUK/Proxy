@@ -2,14 +2,14 @@ package org.btuk.proxy.database;
 
 import lombok.Getter;
 import lombok.extern.java.Log;
+import org.btuk.geography.projection.BTEProjection;
+import org.btuk.geography.projection.OutOfProjectionBoundsException;
 import org.btuk.proxy.database.sql.GlobalSQL;
 import org.btuk.proxy.database.sql.PlotSQL;
 import org.btuk.proxy.database.sql.RegionSQL;
 import org.btuk.proxy.database.sql.migration.AcceptData;
 import org.btuk.proxy.database.sql.migration.DenyData;
 import org.btuk.proxy.database.sql.migration.PlotSubmissions;
-import net.buildtheearth.terraminusminus.generator.EarthGeneratorSettings;
-import net.buildtheearth.terraminusminus.projection.OutOfProjectionBoundsException;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -25,9 +25,6 @@ public class DatabaseUpdates {
     private final PlotSQL plotSQL;
 
     private final RegionSQL regionSQL;
-
-    private final EarthGeneratorSettings bteGeneratorSettings =
-        EarthGeneratorSettings.parse(EarthGeneratorSettings.BTE_DEFAULT_SETTINGS);
 
     public DatabaseUpdates(GlobalSQL globalSQL, PlotSQL plotSQL, RegionSQL regionSQL) {
         this.globalSQL = globalSQL;
@@ -111,7 +108,7 @@ public class DatabaseUpdates {
 
                 double z = globalSQL.getDouble(String.format("SELECT z FROM coordinates WHERE id = %d;", coordinateId));
 
-                double[] coords = bteGeneratorSettings.projection().toGeo(x, z);
+                double[] coords = BTEProjection.toGeoCoordinates(x, z);
                 globalSQL.update(String.format("UPDATE buildings SET lat = %f, lon = %f WHERE building_id = %d;", coords[1], coords[0], id));
             } catch (OutOfProjectionBoundsException e) {
                 log.warning("Failed to convert coordinates for building " + id);

@@ -27,6 +27,7 @@
         <maven-shade-plugin.version>3.6.2</maven-shade-plugin.version>
 
         <networklib.version>60202edfff</networklib.version>
+        <btuklib.version>878281f08a</btuklib.version>
 
         <velocity.version>4.1.0-SNAPSHOT</velocity.version>
 
@@ -95,6 +96,12 @@
                 <groupId>com.github.BuildtheUK</groupId>
                 <artifactId>NetworkLib</artifactId>
                 <version>${networklib.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.github.BuildtheUK.BTUKLib</groupId>
+                <artifactId>Geography</artifactId>
+                <version>${btuklib.version}</version>
             </dependency>
 
             <!-- External dependencies -->
