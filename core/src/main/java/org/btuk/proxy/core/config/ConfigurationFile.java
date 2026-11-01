@@ -152,6 +152,23 @@ public abstract class ConfigurationFile {
         return defaultValue;
     }
 
+    public double getDouble(String path) {
+        return getDouble(path, 0.0);
+    }
+
+    public double getDouble(String path, double defaultValue) {
+        Object value = getObject(path, defaultValue);
+        if (value instanceof Number number) {
+            return number.doubleValue();
+        }
+        if (value instanceof String str) {
+            try {
+                return Double.parseDouble(str);
+            } catch (NumberFormatException ignored) {}
+        }
+        return defaultValue;
+    }
+
     public abstract List<ConfigSocket> getSockets(String path);
 
     public void set(String path, Object value) {

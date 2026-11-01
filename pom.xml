@@ -26,8 +26,8 @@
         <maven-compiler-plugin.version>3.15.0</maven-compiler-plugin.version>
         <maven-shade-plugin.version>3.6.2</maven-shade-plugin.version>
 
-        <networklib.version>60202edfff</networklib.version>
-        <btuklib.version>878281f08a</btuklib.version>
+        <networklib.version>7150a5737e</networklib.version>
+        <btuklib.version>326a88b443</btuklib.version>
 
         <velocity.version>4.1.0-SNAPSHOT</velocity.version>
 

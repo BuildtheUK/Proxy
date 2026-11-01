@@ -4,7 +4,6 @@ import lombok.Getter;
 import lombok.extern.java.Log;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-
 import org.btuk.network.lib.dto.ChatMessage;
 import org.btuk.network.lib.dto.DirectMessage;
 import org.btuk.network.lib.dto.FocusEvent;
@@ -38,12 +37,14 @@ import org.btuk.proxy.core.tab.TabManager;
 import org.btuk.proxy.core.utils.Analytics;
 import org.btuk.proxy.core.utils.SwitchServer;
 import org.btuk.proxy.core.utils.Time;
+import org.btuk.proxy.core.waypoint.WaypointManager;
 import org.btuk.proxy.database.sql.GlobalSQL;
 import org.btuk.proxy.database.sql.PlotSQL;
 import org.btuk.proxy.database.sql.RegionSQL;
 
 import java.awt.Color;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 import static org.btuk.network.lib.enums.ChatChannels.GLOBAL;
@@ -86,7 +87,9 @@ public class UserManager {
 
     private final AutoMod autoMod;
 
-    public UserManager(CoreUserManager coreUserManager, ChatHandler chatHandler, TabManager tabManager, GlobalSQL globalSQL, PlotSQL plotSQL, RegionSQL regionSQL, CoreServerManager coreServerManager, Scheduler scheduler, ChatManager chatManager, PlayerManager playerManager, Analytics analytics, Discord discord, AutoMod autoMod) {
+    private final WaypointManager waypointManager;
+
+    public UserManager(CoreUserManager coreUserManager, ChatHandler chatHandler, TabManager tabManager, GlobalSQL globalSQL, PlotSQL plotSQL, RegionSQL regionSQL, CoreServerManager coreServerManager, Scheduler scheduler, ChatManager chatManager, PlayerManager playerManager, Analytics analytics, Discord discord, AutoMod autoMod, WaypointManager waypointManager) {
         this.coreUserManager = coreUserManager;
         this.chatHandler = chatHandler;
         this.tabManager = tabManager;
@@ -100,6 +103,7 @@ public class UserManager {
         this.analytics = analytics;
         this.discord = discord;
         this.autoMod = autoMod;
+        this.waypointManager = waypointManager;
         initOnlineTracker();
     }
 
@@ -110,6 +114,10 @@ public class UserManager {
 
         // Get the information for the reply.
         UserConnectReply reply = user.createUserConnectReply();
+
+        if (waypointManager != null) {
+            waypointManager.handlePlayerConnect(UUID.fromString(user.getUuid()), user.getName());
+        }
 
         // Send the reply to the server.
         try {
@@ -362,6 +370,10 @@ public class UserManager {
      * @param user the {@link User}
      */
     public void disconnectUser(User user) {
+
+        if (waypointManager != null) {
+            waypointManager.handlePlayerDisconnect(UUID.fromString(user.getUuid()));
+        }
 
         user.disconnect(() -> removeUser(user, false));
 

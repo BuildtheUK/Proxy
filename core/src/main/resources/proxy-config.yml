@@ -90,3 +90,18 @@ DiscordPlaying: "server.net"
 
 progress_map: "https://progress.buildtheuk.org"
 website: "https://btuk.org"
+
+# Waypoint Configuration
+waypoint:
+  enabled: false
+  win-radius-metres: 10.0
+  daily-reset-time: "00:00"
+  enable-hints: true
+  login-reminder: true
+  lobby-hologram:
+    enabled: true
+    server: "Lobby"
+    world: "Lobby"
+    x: 100.5
+    y: 69.0
+    z: 100.5

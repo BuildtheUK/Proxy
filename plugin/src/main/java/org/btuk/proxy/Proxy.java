@@ -1,6 +1,8 @@
 package org.btuk.proxy;
 
 import com.google.inject.Inject;
+import com.velocitypowered.api.command.CommandManager;
+import com.velocitypowered.api.command.CommandMeta;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
@@ -13,9 +15,12 @@ import lombok.Getter;
 import org.btuk.network.lib.socket.InputSocket;
 import org.btuk.proxy.app.ProxyController;
 import org.btuk.proxy.chat.ProxyChatHandler;
+import org.btuk.proxy.command.GuessCommand;
+import org.btuk.proxy.command.WaypointCommand;
 import org.btuk.proxy.core.socket.ProxySocketHandler;
 import org.btuk.proxy.listener.CommandListener;
 import org.btuk.proxy.listener.ServerConnectListener;
+import org.btuk.proxy.listener.WaypointListener;
 import org.btuk.proxy.player.ProxyPlayerManager;
 import org.btuk.proxy.scheduler.ProxyScheduler;
 import org.btuk.proxy.server.ProxyCoreServerManager;
@@ -52,6 +57,7 @@ public class Proxy {
 
     private HashMap<UUID, String> lastServer;
 
+    @Getter
     private ProxyController proxyController;
     
     private String defaultServer;
@@ -102,6 +108,15 @@ public class Proxy {
         // Register listeners.
         new CommandListener(this);
         new ServerConnectListener(this, lastServer);
+        new WaypointListener(this);
+
+        // Register Waypoint commands.
+        CommandManager commandManager = server.getCommandManager();
+        CommandMeta waypointMeta = commandManager.metaBuilder("waypoint").aliases("wp").plugin(this).build();
+        commandManager.register(waypointMeta, new WaypointCommand(proxyController.getWaypointManager(), proxyController.getCoreUserManager()));
+
+        CommandMeta guessMeta = commandManager.metaBuilder("guess").plugin(this).build();
+        commandManager.register(guessMeta, new GuessCommand(proxyController.getWaypointManager(), proxyController.getCoreUserManager()));
 
         logger.info("Loaded Proxy");
 

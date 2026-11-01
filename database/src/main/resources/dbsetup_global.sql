@@ -268,3 +268,55 @@ CREATE TABLE IF NOT EXISTS automod_flags
     CONSTRAINT fk_automod_flags_1 FOREIGN KEY(uuid) REFERENCES player_data(uuid),
     INDEX idx_automod_flags_1 (uuid)
 );
+
+CREATE TABLE IF NOT EXISTS waypoint_points
+(
+    id                  INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    name                VARCHAR(64) NOT NULL,
+    coordinate_id       INT NOT NULL,
+    enabled             TINYINT(1) NOT NULL DEFAULT 1,
+    created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_waypoint_points_1 FOREIGN KEY (coordinate_id) REFERENCES coordinates(id)
+);
+
+CREATE TABLE IF NOT EXISTS waypoint_daily
+(
+    date                DATE PRIMARY KEY,
+    start_point_id      INT UNSIGNED NOT NULL,
+    target_point_id     INT UNSIGNED NOT NULL,
+    created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_waypoint_daily_1 FOREIGN KEY (start_point_id) REFERENCES waypoint_points(id),
+    CONSTRAINT fk_waypoint_daily_2 FOREIGN KEY (target_point_id) REFERENCES waypoint_points(id)
+);
+
+CREATE TABLE IF NOT EXISTS waypoint_attempts
+(
+    id                  BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    player_uuid         CHAR(36) NOT NULL,
+    date                DATE NOT NULL,
+    start_point_id      INT UNSIGNED NOT NULL,
+    target_point_id     INT UNSIGNED NOT NULL,
+    guess_count         INT UNSIGNED NOT NULL DEFAULT 0,
+    active_time_ms      BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    status              ENUM('ACTIVE', 'PAUSED', 'COMPLETED', 'ABANDONED') NOT NULL,
+    started_at          TIMESTAMP NOT NULL,
+    finished_at         TIMESTAMP NULL,
+    final_distance      DOUBLE NULL,
+    previous_distance   DOUBLE NULL,
+    last_active_at      TIMESTAMP NULL,
+    score               DOUBLE NULL,
+    UNIQUE KEY uk_waypoint_attempts_1 (player_uuid, date),
+    INDEX idx_waypoint_attempts_1 (date, status),
+    INDEX idx_waypoint_attempts_2 (date, score),
+    CONSTRAINT fk_waypoint_attempts_1 FOREIGN KEY (player_uuid) REFERENCES player_data(uuid),
+    CONSTRAINT fk_waypoint_attempts_2 FOREIGN KEY (start_point_id) REFERENCES waypoint_points(id),
+    CONSTRAINT fk_waypoint_attempts_3 FOREIGN KEY (target_point_id) REFERENCES waypoint_points(id)
+);
+
+CREATE TABLE IF NOT EXISTS waypoint_player_settings
+(
+    player_uuid         CHAR(36) PRIMARY KEY,
+    reminders_enabled   TINYINT(1) NOT NULL DEFAULT 1,
+    measurement_unit    ENUM('IMPERIAL','METRIC') NOT NULL DEFAULT 'METRIC',
+    CONSTRAINT fk_waypoint_player_settings_1 FOREIGN KEY (player_uuid) REFERENCES player_data(uuid)
+);

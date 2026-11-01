@@ -17,12 +17,24 @@ public class Config {
         return config.getString(path);
     }
 
+    public String getString(String path, String defaultValue) {
+        return config.getString(path, defaultValue);
+    }
+
     public int getInt(String path) {
         return config.getInt(path);
     }
 
+    public int getInt(String path, int defaultValue) {
+        return config.getInt(path, defaultValue);
+    }
+
     public boolean getBoolean(String path) {
         return config.getBoolean(path);
+    }
+
+    public boolean getBoolean(String path, boolean defaultValue) {
+        return config.getBoolean(path, defaultValue);
     }
 
     public List<Long> getLongArray(String path) {
@@ -31,6 +43,14 @@ public class Config {
 
     public long getLong(String path) {
         return config.getLong(path);
+    }
+
+    public double getDouble(String path) {
+        return config.getDouble(path);
+    }
+
+    public double getDouble(String path, double defaultValue) {
+        return config.getDouble(path, defaultValue);
     }
 
     public List<ConfigSocket> getSockets(String path) {

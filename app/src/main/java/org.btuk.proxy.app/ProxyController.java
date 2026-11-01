@@ -23,6 +23,7 @@ import org.btuk.proxy.core.user.UserManager;
 import org.btuk.proxy.core.utils.Analytics;
 import org.btuk.proxy.core.utils.Constants;
 import org.btuk.proxy.core.utils.Moderation;
+import org.btuk.proxy.core.waypoint.WaypointManager;
 import org.btuk.proxy.database.DatabaseInit;
 import org.btuk.proxy.database.sql.GlobalSQL;
 import org.btuk.proxy.database.sql.PlotSQL;
@@ -75,6 +76,9 @@ public class ProxyController {
 
     private UserManager userManager;
 
+    @Getter
+    private WaypointManager waypointManager;
+
     private ProxyApi proxyApi;
 
     private static final String PROXY_CONFIG_NAME = "proxy-config.yml";
@@ -121,8 +125,13 @@ public class ProxyController {
         AutoMod automod = new AutoMod(coreUserManager, new Config(dataFolder, AUTOMOD_CONFIG_NAME), moderation, discord, chatHandler, tabManager);
         ChatManager chatManager = new ChatManager(chatHandler, coreUserManager, analytics, globalSQL, moderation, automod, discord);
 
+        RegionManager regionManager = new RegionManager(chatHandler, globalSQL, regionSQL, plotSQL);
+
+        this.waypointManager = new WaypointManager(globalSQL, config, coreUserManager, chatHandler, scheduler);
+        this.waypointManager.start();
+
         this.userManager = new UserManager(coreUserManager, chatHandler, tabManager, globalSQL, plotSQL, regionSQL, coreServerManager, scheduler, chatManager, playerManager,
-                analytics, discord, automod);
+                analytics, discord, automod, waypointManager);
 
         this.serverManager = new ServerManager(coreServerManager, scheduler, globalSQL, chatHandler, tabManager, coreUserManager, userManager);
 
@@ -133,9 +142,7 @@ public class ProxyController {
         this.proxyApi = new ProxyApi(config.getBoolean("api.enabled"), config.getInt("api.port"), globalSQL, chatManager, plotSQL);
         serverManager.initOnlineServers();
 
-        RegionManager regionManager = new RegionManager(chatHandler, globalSQL, regionSQL, plotSQL);
-
-        socketInitializer.accept(new ProxySocketHandler(chatManager, discord, userManager, serverManager, regionManager));
+        socketInitializer.accept(new ProxySocketHandler(chatManager, discord, userManager, serverManager, regionManager, waypointManager));
 
         // Broadcast proxy startup to all configured servers.
         chatHandler.handle(new ProxyStart(System.currentTimeMillis()));

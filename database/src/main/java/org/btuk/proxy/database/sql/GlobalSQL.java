@@ -1,22 +1,29 @@
 package org.btuk.proxy.database.sql;
 
 import lombok.extern.java.Log;
-
 import org.btuk.proxy.database.dto.AutoModFlagDTO;
 import org.btuk.proxy.database.dto.BuildingDTO;
 import org.btuk.proxy.database.dto.GridCellDTO;
+import org.btuk.proxy.database.dto.PlayerBaseStats;
 import org.btuk.proxy.database.dto.PlayerDTO;
 import org.btuk.proxy.database.dto.TotalBaseStats;
-import org.btuk.proxy.database.dto.PlayerBaseStats;
+import org.btuk.proxy.database.dto.WaypointAttemptDTO;
+import org.btuk.proxy.database.dto.WaypointDailyDTO;
+import org.btuk.proxy.database.dto.WaypointLeaderboardEntryDTO;
+import org.btuk.proxy.database.dto.WaypointPlayerSettingsDTO;
+import org.btuk.proxy.database.dto.WaypointPointDTO;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
+import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Level;
 
 @Log
 public class GlobalSQL extends AbstractSQL {
@@ -507,4 +514,415 @@ public class GlobalSQL extends AbstractSQL {
         return null;
     }
 
+    public int addWaypointPoint(String name, int coordinateId) {
+        final String sql = "INSERT INTO waypoint_points(name, coordinate_id, enabled) VALUES(?, ?, 1);";
+        try (Connection conn = conn(); PreparedStatement statement = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
+            statement.setString(1, name);
+            statement.setInt(2, coordinateId);
+            statement.executeUpdate();
+            try (ResultSet rs = statement.getGeneratedKeys()) {
+                if (rs.next()) {
+                    return rs.getInt(1);
+                }
+            }
+        } catch (SQLException e) {
+            log.severe("Failed to add waypoint point " + name + ": " + e.getMessage());
+        }
+        return -1;
+    }
+
+    public boolean updateWaypointPoint(int id, String name, int coordinateId, boolean enabled) {
+        final String sql = "UPDATE waypoint_points SET name = ?, coordinate_id = ?, enabled = ? WHERE id = ?;";
+        try (Connection conn = conn(); PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setString(1, name);
+            statement.setInt(2, coordinateId);
+            statement.setBoolean(3, enabled);
+            statement.setInt(4, id);
+            return statement.executeUpdate() > 0;
+        } catch (SQLException e) {
+            log.severe("Failed to update waypoint point " + id + ": " + e.getMessage());
+            return false;
+        }
+    }
+
+    public boolean setWaypointPointEnabled(int id, boolean enabled) {
+        final String sql = "UPDATE waypoint_points SET enabled = ? WHERE id = ?;";
+        try (Connection conn = conn(); PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setBoolean(1, enabled);
+            statement.setInt(2, id);
+            return statement.executeUpdate() > 0;
+        } catch (SQLException e) {
+            log.severe("Failed to set waypoint point enabled " + id + ": " + e.getMessage());
+            return false;
+        }
+    }
+
+    public boolean deleteWaypointPoint(int id) {
+        final String sql = "DELETE FROM waypoint_points WHERE id = ?;";
+        try (Connection conn = conn(); PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setInt(1, id);
+            return statement.executeUpdate() > 0;
+        } catch (SQLException e) {
+            log.severe("Failed to delete waypoint point " + id + ": " + e.getMessage());
+            return false;
+        }
+    }
+
+    public WaypointPointDTO getWaypointPoint(int id) {
+        final String sql = """
+            SELECT p.id, p.name, p.coordinate_id, c.server, c.world, c.x, c.y, c.z, c.yaw, c.pitch, p.enabled, p.created_at
+            FROM waypoint_points p
+            JOIN coordinates c ON p.coordinate_id = c.id
+            WHERE p.id = ?;
+            """;
+        try (Connection conn = conn(); PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setInt(1, id);
+            try (ResultSet rs = statement.executeQuery()) {
+                if (rs.next()) {
+                    return mapWaypointPoint(rs);
+                }
+            }
+        } catch (SQLException e) {
+            log.severe("Failed to get waypoint point " + id + ": " + e.getMessage());
+        }
+        return null;
+    }
+
+    public WaypointPointDTO getWaypointPointByName(String name) {
+        final String sql = """
+            SELECT p.id, p.name, p.coordinate_id, c.server, c.world, c.x, c.y, c.z, c.yaw, c.pitch, p.enabled, p.created_at
+            FROM waypoint_points p
+            JOIN coordinates c ON p.coordinate_id = c.id
+            WHERE p.name = ?;
+            """;
+        try (Connection conn = conn(); PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setString(1, name);
+            try (ResultSet rs = statement.executeQuery()) {
+                if (rs.next()) {
+                    return mapWaypointPoint(rs);
+                }
+            }
+        } catch (SQLException e) {
+            log.severe("Failed to get waypoint point by name " + name + ": " + e.getMessage());
+        }
+        return null;
+    }
+
+    public List<WaypointPointDTO> getAllWaypointPoints(boolean onlyEnabled) {
+        List<WaypointPointDTO> points = new ArrayList<>();
+        final String sql = """
+            SELECT p.id, p.name, p.coordinate_id, c.server, c.world, c.x, c.y, c.z, c.yaw, c.pitch, p.enabled, p.created_at
+            FROM waypoint_points p
+            JOIN coordinates c ON p.coordinate_id = c.id
+            """ + (onlyEnabled ? "WHERE p.enabled = 1 " : "") + "ORDER BY p.id ASC;";
+
+        try (Connection conn = conn();
+             PreparedStatement statement = conn.prepareStatement(sql);
+             ResultSet rs = statement.executeQuery()) {
+            while (rs.next()) {
+                points.add(mapWaypointPoint(rs));
+            }
+        } catch (SQLException e) {
+            log.severe("Failed to get all waypoint points: " + e.getMessage());
+        }
+        return points;
+    }
+
+    private WaypointPointDTO mapWaypointPoint(ResultSet rs) throws SQLException {
+        return new WaypointPointDTO(
+                rs.getInt("id"),
+                rs.getString("name"),
+                rs.getInt("coordinate_id"),
+                rs.getString("server"),
+                rs.getString("world"),
+                rs.getDouble("x"),
+                rs.getDouble("y"),
+                rs.getDouble("z"),
+                rs.getFloat("yaw"),
+                rs.getFloat("pitch"),
+                rs.getBoolean("enabled"),
+                rs.getTimestamp("created_at")
+        );
+    }
+
+    public WaypointDailyDTO getDailyWaypoint(Date date) {
+        final String sql = "SELECT date, start_point_id, target_point_id, created_at FROM waypoint_daily WHERE date = ?;";
+        try (Connection conn = conn(); PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setDate(1, date);
+            try (ResultSet rs = statement.executeQuery()) {
+                if (rs.next()) {
+                    return new WaypointDailyDTO(
+                            rs.getDate("date"),
+                            rs.getInt("start_point_id"),
+                            rs.getInt("target_point_id"),
+                            rs.getTimestamp("created_at")
+                    );
+                }
+            }
+        } catch (SQLException e) {
+            log.severe("Failed to get daily waypoint for " + date + ": " + e.getMessage());
+        }
+        return null;
+    }
+
+    public boolean setDailyWaypoint(Date date, int startPointId, int targetPointId) {
+        final String sql = """
+            INSERT INTO waypoint_daily(date, start_point_id, target_point_id)
+            VALUES(?, ?, ?)
+            ON DUPLICATE KEY UPDATE start_point_id = VALUES(start_point_id), target_point_id = VALUES(target_point_id);
+            """;
+        try (Connection conn = conn(); PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setDate(1, date);
+            statement.setInt(2, startPointId);
+            statement.setInt(3, targetPointId);
+            return statement.executeUpdate() > 0;
+        } catch (SQLException e) {
+            log.severe("Failed to set daily waypoint for " + date + ": " + e.getMessage());
+            return false;
+        }
+    }
+
+    public List<WaypointDailyDTO> getRecentDailyWaypoints(int days) {
+        List<WaypointDailyDTO> dailyList = new ArrayList<>();
+        final String sql = "SELECT date, start_point_id, target_point_id, created_at FROM waypoint_daily WHERE date >= DATE_SUB(CURDATE(), INTERVAL ? DAY) ORDER BY date DESC;";
+        try (Connection conn = conn(); PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setInt(1, days);
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    dailyList.add(new WaypointDailyDTO(
+                            rs.getDate("date"),
+                            rs.getInt("start_point_id"),
+                            rs.getInt("target_point_id"),
+                            rs.getTimestamp("created_at")
+                    ));
+                }
+            }
+        } catch (SQLException e) {
+            log.severe("Failed to get recent daily waypoints: " + e.getMessage());
+        }
+        return dailyList;
+    }
+
+    public WaypointAttemptDTO getWaypointAttempt(String playerUuid, Date date) {
+        final String sql = """
+            SELECT id, player_uuid, date, start_point_id, target_point_id, guess_count, active_time_ms,
+                   status, started_at, finished_at, final_distance, previous_distance, last_active_at, score
+            FROM waypoint_attempts
+            WHERE player_uuid = ? AND date = ?;
+            """;
+        try (Connection conn = conn(); PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setString(1, playerUuid);
+            statement.setDate(2, date);
+            try (ResultSet rs = statement.executeQuery()) {
+                if (rs.next()) {
+                    return mapWaypointAttempt(rs);
+                }
+            }
+        } catch (SQLException e) {
+            log.severe("Failed to get waypoint attempt for " + playerUuid + " on " + date + ": " + e.getMessage());
+        }
+        return null;
+    }
+
+    public boolean createWaypointAttempt(String playerUuid, Date date, int startPointId, int targetPointId, Timestamp startedAt) {
+        final String sql = """
+            INSERT INTO waypoint_attempts(player_uuid, date, start_point_id, target_point_id, guess_count, active_time_ms, status, started_at, last_active_at)
+            VALUES(?, ?, ?, ?, 0, 0, 'ACTIVE', ?, ?);
+            """;
+        try (Connection conn = conn(); PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setString(1, playerUuid);
+            statement.setDate(2, date);
+            statement.setInt(3, startPointId);
+            statement.setInt(4, targetPointId);
+            statement.setTimestamp(5, startedAt);
+            statement.setTimestamp(6, startedAt);
+            return statement.executeUpdate() > 0;
+        } catch (SQLException e) {
+            log.severe("Failed to create waypoint attempt: " + e.getMessage());
+            return false;
+        }
+    }
+
+    public boolean updateWaypointAttempt(WaypointAttemptDTO attempt) {
+        final String sql = """
+            UPDATE waypoint_attempts
+            SET guess_count = ?, active_time_ms = ?, status = ?, finished_at = ?,
+                final_distance = ?, previous_distance = ?, last_active_at = ?, score = ?
+            WHERE id = ?;
+            """;
+        try (Connection conn = conn(); PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setInt(1, attempt.guessCount());
+            statement.setLong(2, attempt.activeTimeMs());
+            statement.setString(3, attempt.status());
+            statement.setTimestamp(4, attempt.finishedAt());
+            if (attempt.finalDistance() != null) {
+                statement.setDouble(5, attempt.finalDistance());
+            } else {
+                statement.setNull(5, java.sql.Types.DOUBLE);
+            }
+            if (attempt.previousDistance() != null) {
+                statement.setDouble(6, attempt.previousDistance());
+            } else {
+                statement.setNull(6, java.sql.Types.DOUBLE);
+            }
+            statement.setTimestamp(7, attempt.lastActiveAt());
+            if (attempt.score() != null) {
+                statement.setDouble(8, attempt.score());
+            } else {
+                statement.setNull(8, java.sql.Types.DOUBLE);
+            }
+            statement.setLong(9, attempt.id());
+            return statement.executeUpdate() > 0;
+        } catch (SQLException e) {
+            log.severe("Failed to update waypoint attempt " + attempt.id() + ": " + e.getMessage());
+            return false;
+        }
+    }
+
+    private WaypointAttemptDTO mapWaypointAttempt(ResultSet rs) throws SQLException {
+        Double finalDist = rs.getObject("final_distance") != null ? rs.getDouble("final_distance") : null;
+        Double prevDist = rs.getObject("previous_distance") != null ? rs.getDouble("previous_distance") : null;
+        Double score = rs.getObject("score") != null ? rs.getDouble("score") : null;
+
+        return new WaypointAttemptDTO(
+                rs.getLong("id"),
+                rs.getString("player_uuid"),
+                rs.getDate("date"),
+                rs.getInt("start_point_id"),
+                rs.getInt("target_point_id"),
+                rs.getInt("guess_count"),
+                rs.getLong("active_time_ms"),
+                rs.getString("status"),
+                rs.getTimestamp("started_at"),
+                rs.getTimestamp("finished_at"),
+                finalDist,
+                prevDist,
+                rs.getTimestamp("last_active_at"),
+                score
+        );
+    }
+
+    public List<WaypointLeaderboardEntryDTO> getWaypointLeaderboard(Date date, int limit) {
+        List<WaypointLeaderboardEntryDTO> leaderboard = new ArrayList<>();
+        final String sql = """
+            SELECT a.player_uuid, p.name, a.guess_count, a.active_time_ms, a.finished_at, a.score
+            FROM waypoint_attempts a
+            JOIN player_data p ON a.player_uuid = p.uuid
+            WHERE a.date = ? AND a.status = 'COMPLETED'
+            ORDER BY a.guess_count ASC, a.active_time_ms ASC, a.finished_at ASC
+            LIMIT ?;
+            """;
+        try (Connection conn = conn(); PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setDate(1, date);
+            statement.setInt(2, limit);
+            try (ResultSet rs = statement.executeQuery()) {
+                int rank = 1;
+                while (rs.next()) {
+                    leaderboard.add(new WaypointLeaderboardEntryDTO(
+                            rank++,
+                            rs.getString("player_uuid"),
+                            rs.getString("name"),
+                            rs.getInt("guess_count"),
+                            rs.getLong("active_time_ms"),
+                            rs.getTimestamp("finished_at"),
+                            rs.getDouble("score")
+                    ));
+                }
+            }
+        } catch (SQLException e) {
+            log.severe("Failed to fetch waypoint leaderboard for " + date + ": " + e.getMessage());
+        }
+        return leaderboard;
+    }
+
+    public List<WaypointAttemptDTO> getPlayerWaypointHistory(String playerUuid, int limit) {
+        List<WaypointAttemptDTO> history = new ArrayList<>();
+        final String sql = """
+            SELECT id, player_uuid, date, start_point_id, target_point_id, guess_count, active_time_ms,
+                   status, started_at, finished_at, final_distance, previous_distance, last_active_at, score
+            FROM waypoint_attempts
+            WHERE player_uuid = ?
+            ORDER BY date DESC
+            LIMIT ?;
+            """;
+        try (Connection conn = conn(); PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setString(1, playerUuid);
+            statement.setInt(2, limit);
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    history.add(mapWaypointAttempt(rs));
+                }
+            }
+        } catch (SQLException e) {
+            log.severe("Failed to fetch player waypoint history for " + playerUuid + ": " + e.getMessage());
+        }
+        return history;
+    }
+
+    public WaypointPlayerSettingsDTO getWaypointPlayerSettings(String playerUuid) {
+        final String sql = "SELECT player_uuid, reminders_enabled, measurement_unit FROM waypoint_player_settings WHERE player_uuid = ?;";
+        try (Connection conn = conn(); PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setString(1, playerUuid);
+            try (ResultSet rs = statement.executeQuery()) {
+                if (rs.next()) {
+                    return new WaypointPlayerSettingsDTO(
+                            rs.getString("player_uuid"),
+                            rs.getBoolean("reminders_enabled"),
+                            rs.getString("measurement_unit")
+                    );
+                }
+            }
+        } catch (SQLException e) {
+            log.severe("Failed to get waypoint player settings for " + playerUuid + ": " + e.getMessage());
+        }
+        return null;
+    }
+
+    public boolean setWaypointPlayerSettings(String playerUuid, boolean remindersEnabled, String unit) {
+        final String sql = """
+            INSERT INTO waypoint_player_settings(player_uuid, reminders_enabled, measurement_unit)
+            VALUES(?, ?, ?)
+            ON DUPLICATE KEY UPDATE reminders_enabled = VALUES(reminders_enabled), measurement_unit = VALUES(measurement_unit);
+            """;
+        try (Connection conn = conn(); PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setString(1, playerUuid);
+            statement.setBoolean(2, remindersEnabled);
+            statement.setString(3, unit != null ? unit : "METRIC");
+            return statement.executeUpdate() > 0;
+        } catch (SQLException e) {
+            log.severe("Failed to set waypoint player settings for " + playerUuid + ": " + e.getMessage());
+            return false;
+        }
+    }
+
+    public int createCoordinate(String server, String world, double x, double y, double z, float yaw, float pitch) {
+
+        try (
+                Connection conn = conn();
+                PreparedStatement statement = conn.prepareStatement("INSERT INTO coordinates(server,world, x, y, z, yaw, pitch) VALUES(?, ?, ?, ?, ?, ?, ?);",
+                        Statement.RETURN_GENERATED_KEYS)
+        ) {
+            statement.setString(1, server);
+            statement.setString(2, world);
+            statement.setDouble(3, x);
+            statement.setDouble(4, y);
+            statement.setDouble(5, z);
+            statement.setFloat(6, yaw);
+            statement.setFloat(7, pitch);
+            statement.executeUpdate();
+
+            // If the id does not exist return 0.
+            ResultSet results = statement.getGeneratedKeys();
+            if (results.next()) {
+
+                return results.getInt(1);
+            } else {
+
+                return 0;
+            }
+        } catch (SQLException sql) {
+            log.log(Level.SEVERE, "Failed to add coordinate", sql);
+            return 0;
+        }
+    }
 }
