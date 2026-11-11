@@ -4,6 +4,7 @@ import lombok.extern.java.Log;
 
 import org.btuk.network.lib.dto.*;
 import org.btuk.network.lib.socket.SocketHandler;
+import org.btuk.proxy.core.ProgressMap.ProgressMapManager;
 import org.btuk.proxy.core.chat.ChatManager;
 import org.btuk.proxy.core.discord.Discord;
 import org.btuk.proxy.core.regions.RegionManager;
@@ -18,13 +19,15 @@ public class ProxySocketHandler implements SocketHandler {
     private final UserManager userManager;
     private final ServerManager serverManager;
     private final RegionManager regionManager;
+    private final ProgressMapManager progressMapManager;
 
-    public ProxySocketHandler(ChatManager chatManager, Discord discord, UserManager userManager, ServerManager serverManager, RegionManager regionManager) {
+    public ProxySocketHandler(ChatManager chatManager, Discord discord, UserManager userManager, ServerManager serverManager, RegionManager regionManager, ProgressMapManager progressMapManager) {
         this.chatManager = chatManager;
         this.discord = discord;
         this.userManager = userManager;
         this.serverManager = serverManager;
         this.regionManager = regionManager;
+        this.progressMapManager = progressMapManager;
     }
 
     @Override
@@ -54,6 +57,7 @@ public class ProxySocketHandler implements SocketHandler {
             case PlotMessage plotMessage -> userManager.sendPlotMessageToAll(plotMessage);
             case TeleportEvent teleportEvent -> userManager.handleTeleportEvent(teleportEvent);
             case RegionRequestEvent regionRequestEvent -> regionManager.handleRegionRequestEvent(regionRequestEvent);
+            case ProgressMapVerification progressMapVerification -> progressMapManager.handleVerification(progressMapVerification);
             default ->
                 log.warning("Socket object has an unrecognised type: " + abstractTransferObject.getClass().getTypeName());
         }
