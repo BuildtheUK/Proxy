@@ -135,7 +135,7 @@ public class ProxyController {
         serverManager.initOnlineServers();
 
         RegionManager regionManager = new RegionManager(chatHandler, globalSQL, regionSQL, plotSQL);
-        ProgressMapManager progressMapManager = new ProgressMapManager(chatManager);
+        ProgressMapManager progressMapManager = new ProgressMapManager(chatManager,config.getString("progress.link"),config.getString("progress.key"));
 
         socketInitializer.accept(new ProxySocketHandler(chatManager, discord, userManager, serverManager, regionManager, progressMapManager));
 
