@@ -5,6 +5,7 @@ import lombok.extern.java.Log;
 import org.btuk.network.lib.dto.OnlineUserRemove;
 import org.btuk.network.lib.dto.ProxyStart;
 import org.btuk.proxy.api.server.ProxyApi;
+import org.btuk.proxy.core.ProgressMap.ProgressMapManager;
 import org.btuk.proxy.core.chat.ChatHandler;
 import org.btuk.proxy.core.chat.ChatManager;
 import org.btuk.proxy.core.chat.automod.AutoMod;
@@ -134,8 +135,9 @@ public class ProxyController {
         serverManager.initOnlineServers();
 
         RegionManager regionManager = new RegionManager(chatHandler, globalSQL, regionSQL, plotSQL);
+        ProgressMapManager progressMapManager = new ProgressMapManager(chatManager,config.getString("progress.link"),config.getString("progress.key"));
 
-        socketInitializer.accept(new ProxySocketHandler(chatManager, discord, userManager, serverManager, regionManager));
+        socketInitializer.accept(new ProxySocketHandler(chatManager, discord, userManager, serverManager, regionManager, progressMapManager));
 
         // Broadcast proxy startup to all configured servers.
         chatHandler.handle(new ProxyStart(System.currentTimeMillis()));
